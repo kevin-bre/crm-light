@@ -7,3 +7,9 @@ node_modules/
 dist/
 .DS_Store
 .claude/
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.pdf
