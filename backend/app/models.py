@@ -48,6 +48,9 @@ class Customer(CustomerBase, table=True):
     opportunities: list["Opportunity"] = Relationship(
         back_populates="customer", cascade_delete=True
     )
+    activities: list["Activity"] = Relationship(
+        back_populates="customer", cascade_delete=True
+    )
 
 
 class CustomerRead(CustomerBase):
@@ -94,6 +97,38 @@ class OpportunityRead(OpportunityBase):
     id: int
     customer_id: int
     customer_name: str
+
+
+class ActivityKind(str, Enum):
+    CALL = "call"
+    MEETING = "meeting"
+    EMAIL = "email"
+    NOTE = "note"
+
+
+class ActivityBase(SQLModel):
+    kind: ActivityKind = ActivityKind.NOTE
+    occurred_on: date
+    text: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("text")
+    @classmethod
+    def text_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
+
+
+class Activity(ActivityBase, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    customer_id: int = Field(foreign_key="customer.id", index=True, ondelete="CASCADE")
+    customer: Customer = Relationship(back_populates="activities")
+
+
+class ActivityRead(ActivityBase):
+    id: int
+    customer_id: int
 
 
 class StageUpdate(SQLModel):

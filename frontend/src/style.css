@@ -219,6 +219,7 @@ label {
 
 input,
 select,
+textarea,
 button {
   min-height: 38px;
   padding: 6px 12px;
@@ -229,8 +230,13 @@ button {
   font: inherit;
 }
 
+textarea {
+  resize: vertical;
+}
+
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -282,6 +288,41 @@ button.small {
 
 .badge.lost {
   color: var(--danger);
+}
+
+/* Activity timeline */
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  align-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.timeline li:last-child {
+  border-bottom: none;
+}
+
+.timeline-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.timeline p {
+  margin: 0;
+  white-space: pre-line;
 }
 
 /* Dialog */

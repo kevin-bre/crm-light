@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
-import { formatCents, formatDate, stageLabel } from '../format'
+import { ACTIVITY_KINDS, activityLabel, formatCents, formatDate, stageLabel, today } from '../format'
 import { attempt } from '../notify'
 import AppDialog from '../components/AppDialog.vue'
 import OpportunityDialog from '../components/OpportunityDialog.vue'
@@ -13,6 +13,7 @@ const router = useRouter()
 const customer = ref(null)
 const contacts = ref([])
 const opportunities = ref([])
+const activities = ref([])
 
 const customerDialog = ref(false)
 const customerForm = ref({})
@@ -20,12 +21,15 @@ const contactDialog = ref(false)
 const contactForm = ref({})
 const opportunityDialog = ref(false)
 const editedOpportunity = ref(null)
+const activityDialog = ref(false)
+const activityForm = ref({})
 
 function load() {
   return attempt(async () => {
     customer.value = await api.get(`/customers/${props.id}`)
     contacts.value = await api.get(`/customers/${props.id}/contacts`)
     opportunities.value = await api.get(`/opportunities?customer_id=${props.id}`)
+    activities.value = await api.get(`/customers/${props.id}/activities`)
   })
 }
 
@@ -84,6 +88,23 @@ async function onOpportunitySaved() {
 async function deleteOpportunity(opportunity) {
   if (!confirm(`Opportunity „${opportunity.title}“ löschen?`)) return
   if (await attempt(() => api.delete(`/opportunities/${opportunity.id}`), 'Opportunity gelöscht.')) await load()
+}
+
+function openActivity() {
+  activityForm.value = { kind: 'call', occurred_on: today(), text: '' }
+  activityDialog.value = true
+}
+
+async function saveActivity() {
+  if (await attempt(() => api.post(`/customers/${props.id}/activities`, activityForm.value), 'Aktivität gespeichert.')) {
+    activityDialog.value = false
+    await load()
+  }
+}
+
+async function deleteActivity(activity) {
+  if (!confirm(`${activityLabel(activity.kind)} vom ${formatDate(activity.occurred_on)} löschen?`)) return
+  if (await attempt(() => api.delete(`/activities/${activity.id}`), 'Aktivität gelöscht.')) await load()
 }
 
 onMounted(load)
@@ -152,6 +173,24 @@ onMounted(load)
       <p v-else class="empty">Noch keine Opportunities.</p>
     </section>
 
+    <section class="card">
+      <div class="card-header">
+        <h2>Aktivitäten</h2>
+        <button class="primary" @click="openActivity">+ Aktivität</button>
+      </div>
+      <ol v-if="activities.length" class="timeline">
+        <li v-for="activity in activities" :key="activity.id">
+          <div class="timeline-meta">
+            <span class="badge">{{ activityLabel(activity.kind) }}</span>
+            <span>{{ formatDate(activity.occurred_on) }}</span>
+          </div>
+          <p>{{ activity.text }}</p>
+          <button class="small danger" @click="deleteActivity(activity)">Löschen</button>
+        </li>
+      </ol>
+      <p v-else class="empty">Noch keine Aktivitäten.</p>
+    </section>
+
     <AppDialog :open="customerDialog" title="Kunde bearbeiten" @close="customerDialog = false">
       <form class="dialog-form" @submit.prevent="saveCustomer">
         <label>Name<input v-model="customerForm.name" required /></label>
@@ -172,6 +211,22 @@ onMounted(load)
         <label>Telefon<input v-model="contactForm.phone" /></label>
         <div class="dialog-actions">
           <button type="button" @click="contactDialog = false">Abbrechen</button>
+          <button class="primary">Speichern</button>
+        </div>
+      </form>
+    </AppDialog>
+
+    <AppDialog :open="activityDialog" title="Neue Aktivität" @close="activityDialog = false">
+      <form class="dialog-form" @submit.prevent="saveActivity">
+        <label>Art
+          <select v-model="activityForm.kind">
+            <option v-for="kind in ACTIVITY_KINDS" :key="kind.value" :value="kind.value">{{ kind.label }}</option>
+          </select>
+        </label>
+        <label>Datum<input v-model="activityForm.occurred_on" type="date" required /></label>
+        <label>Notiz<textarea v-model="activityForm.text" rows="4" maxlength="1000" required></textarea></label>
+        <div class="dialog-actions">
+          <button type="button" @click="activityDialog = false">Abbrechen</button>
           <button class="primary">Speichern</button>
         </div>
       </form>

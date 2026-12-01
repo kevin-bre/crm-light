@@ -9,6 +9,9 @@ from sqlmodel import Session, col, select
 from app.database import create_tables, get_session
 from app.models import (
     STAGE_PROBABILITY,
+    Activity,
+    ActivityBase,
+    ActivityRead,
     Contact,
     ContactBase,
     ContactRead,
@@ -118,6 +121,38 @@ def update_contact(contact_id: int, data: ContactBase, session: SessionDep):
 @api.delete("/contacts/{contact_id}", status_code=204)
 def delete_contact(contact_id: int, session: SessionDep):
     session.delete(get_or_404(session, Contact, contact_id))
+    session.commit()
+    return Response(status_code=204)
+
+
+# Activities
+
+
+@api.get("/customers/{customer_id}/activities", response_model=list[ActivityRead])
+def list_activities(customer_id: int, session: SessionDep):
+    get_or_404(session, Customer, customer_id)
+    query = (
+        select(Activity)
+        .where(Activity.customer_id == customer_id)
+        .order_by(col(Activity.occurred_on).desc(), col(Activity.id).desc())
+    )
+    return session.exec(query).all()
+
+
+@api.post(
+    "/customers/{customer_id}/activities",
+    response_model=ActivityRead,
+    status_code=201,
+)
+def create_activity(customer_id: int, data: ActivityBase, session: SessionDep):
+    get_or_404(session, Customer, customer_id)
+    activity = Activity.model_validate(data, update={"customer_id": customer_id})
+    return save(session, activity)
+
+
+@api.delete("/activities/{activity_id}", status_code=204)
+def delete_activity(activity_id: int, session: SessionDep):
+    session.delete(get_or_404(session, Activity, activity_id))
     session.commit()
     return Response(status_code=204)
 

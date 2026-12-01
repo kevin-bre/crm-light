@@ -81,6 +81,33 @@ def test_deleting_customer_removes_contacts_and_opportunities(client):
     assert client.get("/api/opportunities").json() == []
 
 
+def test_activities_are_listed_newest_first(client):
+    customer = make_customer(client)
+    url = f"/api/customers/{customer['id']}/activities"
+    client.post(url, json={"kind": "call", "occurred_on": "2026-11-02", "text": "Erstkontakt"})
+    client.post(url, json={"kind": "meeting", "occurred_on": "2026-11-20", "text": "Vor Ort"})
+    assert [a["text"] for a in client.get(url).json()] == ["Vor Ort", "Erstkontakt"]
+
+
+def test_blank_activity_text_is_rejected(client):
+    customer = make_customer(client)
+    response = client.post(
+        f"/api/customers/{customer['id']}/activities",
+        json={"occurred_on": "2026-11-02", "text": "  "},
+    )
+    assert response.status_code == 422
+
+
+def test_deleting_customer_removes_activities(client):
+    customer = make_customer(client)
+    activity = client.post(
+        f"/api/customers/{customer['id']}/activities",
+        json={"occurred_on": "2026-11-02", "text": "Notiz"},
+    ).json()
+    client.delete(f"/api/customers/{customer['id']}")
+    assert client.delete(f"/api/activities/{activity['id']}").status_code == 404
+
+
 def test_negative_value_is_rejected(client):
     customer = make_customer(client)
     response = client.post(

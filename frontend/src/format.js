@@ -11,6 +11,22 @@ export function stageLabel(value) {
   return STAGES.find((stage) => stage.value === value)?.label ?? value
 }
 
+export const ACTIVITY_KINDS = [
+  { value: 'call', label: 'Anruf' },
+  { value: 'meeting', label: 'Termin' },
+  { value: 'email', label: 'E-Mail' },
+  { value: 'note', label: 'Notiz' },
+]
+
+export function activityLabel(value) {
+  return ACTIVITY_KINDS.find((kind) => kind.value === value)?.label ?? value
+}
+
+// Today's date as YYYY-MM-DD in local time, the format of <input type="date">.
+export function today() {
+  return new Date().toLocaleDateString('sv-SE')
+}
+
 export function formatCents(cents) {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
