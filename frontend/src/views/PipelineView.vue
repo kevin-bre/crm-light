@@ -2,56 +2,98 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
-import { formatCents, stageLabel } from '../format'
+import { STAGES, formatCents, formatDate, stageLabel } from '../format'
+import { attempt } from '../notify'
 
 const pipeline = ref(null)
-const error = ref('')
+const opportunities = ref([])
+const dropTarget = ref(null)
 const chartElement = ref(null)
 let chart = null
+let draggedId = null
+
+function inStage(stage) {
+  return opportunities.value.filter((opportunity) => opportunity.stage === stage)
+}
+
+function summary(stage) {
+  return pipeline.value.stages.find((row) => row.stage === stage)
+}
 
 function resizeChart() {
   chart?.resize()
 }
 
 function drawChart(stages) {
-  chart = echarts.init(chartElement.value)
+  chart ??= echarts.init(chartElement.value)
+  const axisText = { color: '#a3adbf' }
   chart.setOption({
     tooltip: {
       trigger: 'axis',
+      backgroundColor: '#1e2638',
+      borderColor: '#2c3650',
+      textStyle: { color: '#e7eaf0' },
       valueFormatter: (value) => formatCents(value * 100),
     },
-    legend: { bottom: 0 },
+    legend: { bottom: 0, textStyle: axisText },
     grid: { left: 8, right: 8, top: 16, bottom: 40, containLabel: true },
-    xAxis: { type: 'category', data: stages.map((s) => stageLabel(s.stage)) },
+    xAxis: {
+      type: 'category',
+      data: stages.map((s) => stageLabel(s.stage)),
+      axisLabel: axisText,
+      axisLine: { lineStyle: { color: '#2c3650' } },
+    },
     yAxis: {
       type: 'value',
-      axisLabel: { formatter: (value) => `${value.toLocaleString('de-DE')} €` },
+      axisLabel: { ...axisText, formatter: (value) => `${value.toLocaleString('de-DE')} €` },
+      splitLine: { lineStyle: { color: '#232c40' } },
     },
     series: [
       {
         name: 'Gesamtwert',
         type: 'bar',
-        itemStyle: { color: '#1f5fbf' },
+        itemStyle: { color: '#6c9cff' },
         data: stages.map((s) => s.total_cents / 100),
       },
       {
         name: 'Gewichteter Wert',
         type: 'bar',
-        itemStyle: { color: '#8fb3e8' },
+        itemStyle: { color: '#c3d3ff' },
         data: stages.map((s) => s.weighted_cents / 100),
       },
     ],
   })
 }
 
-onMounted(async () => {
-  try {
-    pipeline.value = await api.get('/pipeline')
-    drawChart(pipeline.value.stages)
-    window.addEventListener('resize', resizeChart)
-  } catch (err) {
-    error.value = err.message
-  }
+async function load() {
+  const loaded = await attempt(async () => {
+    ;[pipeline.value, opportunities.value] = await Promise.all([api.get('/pipeline'), api.get('/opportunities')])
+  })
+  if (loaded) drawChart(pipeline.value.stages)
+}
+
+function onDragStart(event, opportunity) {
+  draggedId = opportunity.id
+  event.dataTransfer.effectAllowed = 'move'
+  // Some browsers only start a drag when data is set.
+  event.dataTransfer.setData('text/plain', String(opportunity.id))
+}
+
+async function onDrop(stage) {
+  dropTarget.value = null
+  const opportunity = opportunities.value.find((item) => item.id === draggedId)
+  draggedId = null
+  if (!opportunity || opportunity.stage === stage) return
+  await attempt(
+    () => api.patch(`/opportunities/${opportunity.id}/stage`, { stage }),
+    `„${opportunity.title}“ ist jetzt in ${stageLabel(stage)}.`,
+  )
+  await load()
+}
+
+onMounted(() => {
+  load()
+  window.addEventListener('resize', resizeChart)
 })
 
 onBeforeUnmount(() => {
@@ -61,8 +103,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <h1>Pipeline</h1>
-  <p v-if="error" class="error">{{ error }}</p>
+  <div class="page-header">
+    <h1>Pipeline</h1>
+    <p class="hint">Karten zwischen den Spalten ziehen, um die Phase zu ändern.</p>
+  </div>
+
   <div v-if="pipeline" class="stats">
     <div class="card stat">
       <span>Offene Pipeline</span>
@@ -73,29 +118,43 @@ onBeforeUnmount(() => {
       <strong>{{ formatCents(pipeline.forecast_cents) }}</strong>
     </div>
   </div>
-  <div class="card">
-    <div ref="chartElement" class="chart"></div>
+
+  <div v-if="pipeline" class="board">
+    <section
+      v-for="stage in STAGES"
+      :key="stage.value"
+      class="column"
+      :class="[stage.value, { 'drop-target': dropTarget === stage.value }]"
+      @dragover.prevent="dropTarget = stage.value"
+      @dragleave="dropTarget = null"
+      @drop.prevent="onDrop(stage.value)"
+    >
+      <header class="column-header">
+        <h2>{{ stage.label }}</h2>
+        <span class="probability">{{ summary(stage.value).probability }} %</span>
+      </header>
+      <p class="column-total">
+        {{ summary(stage.value).count }} · {{ formatCents(summary(stage.value).total_cents) }}
+      </p>
+      <article
+        v-for="opportunity in inStage(stage.value)"
+        :key="opportunity.id"
+        class="deal"
+        draggable="true"
+        @dragstart="onDragStart($event, opportunity)"
+      >
+        <strong>{{ opportunity.title }}</strong>
+        <RouterLink :to="`/customers/${opportunity.customer_id}`" draggable="false">{{ opportunity.customer_name }}</RouterLink>
+        <div class="deal-meta">
+          <span>{{ formatCents(opportunity.value_cents) }}</span>
+          <span>{{ formatDate(opportunity.expected_close_date) }}</span>
+        </div>
+      </article>
+    </section>
   </div>
-  <div v-if="pipeline" class="card">
-    <table>
-      <thead>
-        <tr>
-          <th>Phase</th>
-          <th class="number">Wahrscheinlichkeit</th>
-          <th class="number">Anzahl</th>
-          <th class="number">Gesamtwert</th>
-          <th class="number">Gewichtet</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in pipeline.stages" :key="row.stage">
-          <td>{{ stageLabel(row.stage) }}</td>
-          <td class="number">{{ row.probability }} %</td>
-          <td class="number">{{ row.count }}</td>
-          <td class="number">{{ formatCents(row.total_cents) }}</td>
-          <td class="number">{{ formatCents(row.weighted_cents) }}</td>
-        </tr>
-      </tbody>
-    </table>
+
+  <div class="card">
+    <h2>Wert je Phase</h2>
+    <div ref="chartElement" class="chart"></div>
   </div>
 </template>

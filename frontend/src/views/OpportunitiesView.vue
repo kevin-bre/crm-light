@@ -1,26 +1,33 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { api, queryString } from '../api'
-import { STAGES, formatCents, formatDate } from '../format'
+import { STAGES, formatCents, formatDate, stageLabel } from '../format'
+import { attempt } from '../notify'
+import OpportunityDialog from '../components/OpportunityDialog.vue'
 
 const opportunities = ref([])
 const search = ref('')
 const stageFilter = ref('')
-const error = ref('')
+const dialogOpen = ref(false)
 
-async function load() {
-  opportunities.value = await api.get(
-    `/opportunities${queryString({ q: search.value, stage: stageFilter.value })}`,
-  )
+function load() {
+  return attempt(async () => {
+    opportunities.value = await api.get(
+      `/opportunities${queryString({ q: search.value, stage: stageFilter.value })}`,
+    )
+  })
 }
 
 async function changeStage(opportunity, stage) {
-  error.value = ''
-  try {
-    await api.patch(`/opportunities/${opportunity.id}/stage`, { stage })
-  } catch (err) {
-    error.value = err.message
-  }
+  await attempt(
+    () => api.patch(`/opportunities/${opportunity.id}/stage`, { stage }),
+    `„${opportunity.title}“ ist jetzt in ${stageLabel(stage)}.`,
+  )
+  await load()
+}
+
+async function onSaved() {
+  dialogOpen.value = false
   await load()
 }
 
@@ -28,17 +35,17 @@ onMounted(load)
 </script>
 
 <template>
-  <h1>Opportunities</h1>
-  <p v-if="error" class="error">{{ error }}</p>
+  <div class="page-header">
+    <h1>Opportunities</h1>
+    <button class="primary" @click="dialogOpen = true">+ Neue Opportunity</button>
+  </div>
   <div class="card">
     <div class="toolbar">
-      <label>Suche<input v-model="search" type="search" @input="load" /></label>
-      <label>Phase
-        <select v-model="stageFilter" @change="load">
-          <option value="">Alle Phasen</option>
-          <option v-for="stage in STAGES" :key="stage.value" :value="stage.value">{{ stage.label }}</option>
-        </select>
-      </label>
+      <input v-model="search" type="search" placeholder="Titel oder Kunde suchen …" aria-label="Opportunities suchen" @input="load" />
+      <select v-model="stageFilter" aria-label="Nach Phase filtern" @change="load">
+        <option value="">Alle Phasen</option>
+        <option v-for="stage in STAGES" :key="stage.value" :value="stage.value">{{ stage.label }}</option>
+      </select>
     </div>
     <table v-if="opportunities.length">
       <thead>
@@ -64,4 +71,6 @@ onMounted(load)
     </table>
     <p v-else class="empty">Keine Opportunities gefunden.</p>
   </div>
+
+  <OpportunityDialog :open="dialogOpen" @close="dialogOpen = false" @saved="onSaved" />
 </template>

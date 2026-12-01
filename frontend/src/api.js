@@ -1,11 +1,21 @@
+const ERROR_MESSAGES = {
+  404: 'Der Datensatz wurde nicht gefunden. Bitte die Seite neu laden.',
+  422: 'Bitte die Eingaben prüfen.',
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  })
+  let response
+  try {
+    response = await fetch(`/api${path}`, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    })
+  } catch {
+    throw new Error('Der Server ist nicht erreichbar. Läuft das Backend?')
+  }
   if (!response.ok) {
-    throw new Error('Die Anfrage ist fehlgeschlagen. Bitte Eingaben prüfen.')
+    throw new Error(ERROR_MESSAGES[response.status] ?? 'Unerwarteter Fehler. Bitte erneut versuchen.')
   }
   return response.status === 204 ? null : response.json()
 }
