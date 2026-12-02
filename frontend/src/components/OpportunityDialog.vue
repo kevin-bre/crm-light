@@ -1,7 +1,7 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api'
-import { STAGES, centsToEuroInput, parseEuroToCents } from '../format'
+import { STAGES, centsToEuroInput, parseEuroToCents, today } from '../format'
 import { attempt, notify } from '../notify'
 import AppDialog from './AppDialog.vue'
 
@@ -36,6 +36,21 @@ watch(
   },
 )
 
+// A new open opportunity cannot be expected to close in the past. Edited ones keep
+// any date, otherwise an overdue opportunity could not be saved without a new date,
+// and won or lost ones may have closed earlier.
+const earliestCloseDate = computed(() => {
+  const open = !['won', 'lost'].includes(form.value.stage)
+  return !props.opportunity && open ? today() : null
+})
+
+// When leaving the amount field, show a valid amount in a uniform way:
+// "2500" becomes "2.500,00". Invalid input stays as typed, save() reports it.
+function formatAmount() {
+  const cents = parseEuroToCents(form.value.amountText)
+  if (cents !== null) form.value.amountText = centsToEuroInput(cents)
+}
+
 async function save() {
   const { id, title, amountText, stage, expected_close_date, customer_id } = form.value
   const valueCents = parseEuroToCents(amountText)
@@ -64,13 +79,13 @@ async function save() {
         </select>
       </label>
       <label>Titel<input v-model="form.title" required /></label>
-      <label>Wert in Euro<input v-model="form.amountText" inputmode="decimal" placeholder="1.250,50" required /></label>
+      <label>Wert in Euro<input v-model="form.amountText" inputmode="decimal" placeholder="1.250,50" required @blur="formatAmount" /></label>
       <label>Phase
         <select v-model="form.stage">
           <option v-for="stage in STAGES" :key="stage.value" :value="stage.value">{{ stage.label }}</option>
         </select>
       </label>
-      <label>Erwarteter Abschluss<input v-model="form.expected_close_date" type="date" required /></label>
+      <label>Erwarteter Abschluss<input v-model="form.expected_close_date" type="date" :min="earliestCloseDate" required /></label>
       <div class="dialog-actions">
         <button type="button" @click="emit('close')">Abbrechen</button>
         <button class="primary">Speichern</button>

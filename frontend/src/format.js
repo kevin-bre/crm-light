@@ -62,8 +62,8 @@ export function parseEuroToCents(input) {
   return Number(euros) * 100 + Number(decimals.padEnd(2, '0'))
 }
 
-// 125050 -> "1250,50", the format the amount field of the form expects.
+// 125050 -> "1.250,50", the format the amount field of the form shows.
+// parseEuroToCents reads this format back, so the two functions fit together.
 export function centsToEuroInput(cents) {
-  const decimals = String(cents % 100).padStart(2, '0')
-  return `${Math.floor(cents / 100)},${decimals}`
+  return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2 }).format(cents / 100)
 }
