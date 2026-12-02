@@ -14,6 +14,8 @@ const router = createRouter({
     { path: '/customers', component: CustomersView, meta: { title: 'Kunden' } },
     { path: '/customers/:id', component: CustomerDetailView, props: true, meta: { title: 'Kunde' } },
     { path: '/opportunities', component: OpportunitiesView, meta: { title: 'Opportunities' } },
+    // Unknown addresses lead back to the start page instead of an empty page.
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 

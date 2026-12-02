@@ -15,7 +15,9 @@ async function request(path, options = {}) {
     throw new Error('Der Server ist nicht erreichbar. Läuft das Backend?')
   }
   if (!response.ok) {
-    throw new Error(ERROR_MESSAGES[response.status] ?? 'Unerwarteter Fehler. Bitte erneut versuchen.')
+    const error = new Error(ERROR_MESSAGES[response.status] ?? 'Unerwarteter Fehler. Bitte erneut versuchen.')
+    error.status = response.status
+    throw error
   }
   return response.status === 204 ? null : response.json()
 }

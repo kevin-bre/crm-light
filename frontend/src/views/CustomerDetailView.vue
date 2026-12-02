@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
 import { ACTIVITY_KINDS, activityLabel, formatCents, formatDate, isOverdue, stageLabel, today } from '../format'
-import { attempt } from '../notify'
+import { attempt, notify } from '../notify'
 import AppDialog from '../components/AppDialog.vue'
 import OpportunityDialog from '../components/OpportunityDialog.vue'
 
@@ -14,6 +14,7 @@ const customer = ref(null)
 const contacts = ref([])
 const opportunities = ref([])
 const activities = ref([])
+const notFound = ref(false)
 
 const customerDialog = ref(false)
 const customerForm = ref({})
@@ -24,9 +25,16 @@ const editedOpportunity = ref(null)
 const activityDialog = ref(false)
 const activityForm = ref({})
 
-function load() {
-  return attempt(async () => {
+async function load() {
+  // An unknown customer gets a clear hint on the page instead of an error message.
+  try {
     customer.value = await api.get(`/customers/${props.id}`)
+  } catch (err) {
+    if (err.status === 404) notFound.value = true
+    else notify(err.message, 'error')
+    return
+  }
+  return attempt(async () => {
     contacts.value = await api.get(`/customers/${props.id}/contacts`)
     opportunities.value = await api.get(`/opportunities?customer_id=${props.id}`)
     activities.value = await api.get(`/customers/${props.id}/activities`)
@@ -113,6 +121,10 @@ onMounted(load)
 
 <template>
   <p><RouterLink to="/customers" class="back">← Alle Kunden</RouterLink></p>
+  <div v-if="notFound" class="card">
+    <h1>Kunde nicht gefunden</h1>
+    <p class="empty">Diesen Kunden gibt es nicht oder nicht mehr. Zurück zur <RouterLink to="/customers">Kundenliste</RouterLink>.</p>
+  </div>
   <template v-if="customer">
     <div class="page-header">
       <div>
