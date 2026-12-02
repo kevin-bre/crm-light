@@ -8,6 +8,7 @@ from sqlmodel import Session, col, select
 
 from app.database import create_tables, get_session
 from app.models import (
+    CLOSED_STAGES,
     STAGE_PROBABILITY,
     Activity,
     ActivityBase,
@@ -17,6 +18,7 @@ from app.models import (
     ContactRead,
     Customer,
     CustomerBase,
+    CustomerListItem,
     CustomerRead,
     Opportunity,
     OpportunityCreate,
@@ -62,12 +64,32 @@ def to_opportunity_read(opportunity: Opportunity) -> OpportunityRead:
 # Customers
 
 
-@api.get("/customers", response_model=list[CustomerRead])
+@api.get("/customers", response_model=list[CustomerListItem])
 def list_customers(session: SessionDep, q: str = ""):
     query = select(Customer).order_by(Customer.name)
     if q:
-        query = query.where(col(Customer.name).icontains(q))
-    return session.exec(query).all()
+        query = query.where(
+            col(Customer.name).icontains(q)
+            | col(Customer.industry).icontains(q)
+            | col(Customer.city).icontains(q)
+        )
+    customers = session.exec(query).all()
+
+    # Number and value of open opportunities per customer, in one query.
+    open_rows = session.exec(
+        select(Opportunity.customer_id, func.count(), func.sum(Opportunity.value_cents))
+        .where(col(Opportunity.stage).not_in(CLOSED_STAGES))
+        .group_by(Opportunity.customer_id)
+    ).all()
+    totals = {customer_id: (count, total) for customer_id, count, total in open_rows}
+
+    items = []
+    for customer in customers:
+        count, total = totals.get(customer.id, (0, 0))
+        items.append(
+            CustomerListItem(**customer.model_dump(), open_count=count, open_total_cents=total)
+        )
+    return items
 
 
 @api.post("/customers", response_model=CustomerRead, status_code=201)
@@ -240,10 +262,11 @@ def get_pipeline(session: SessionDep):
             )
         )
 
-    closed = {Stage.WON, Stage.LOST}
     return PipelineSummary(
         stages=stages,
-        open_total_cents=sum(s.total_cents for s in stages if s.stage not in closed),
+        open_total_cents=sum(
+            s.total_cents for s in stages if s.stage not in CLOSED_STAGES
+        ),
         forecast_cents=sum(s.weighted_cents for s in stages),
     )
 

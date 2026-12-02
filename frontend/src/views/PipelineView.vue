@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
-import { STAGES, formatCents, formatDate, stageLabel } from '../format'
+import { STAGES, dealCount, formatCents, formatDate, isOverdue, stageLabel } from '../format'
 import { attempt } from '../notify'
 
 const pipeline = ref(null)
@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
         <span class="probability">{{ summary(stage.value).probability }} %</span>
       </header>
       <p class="column-total">
-        {{ summary(stage.value).count }} · {{ formatCents(summary(stage.value).total_cents) }}
+        {{ dealCount(summary(stage.value).count) }} · {{ formatCents(summary(stage.value).total_cents) }}
       </p>
       <article
         v-for="opportunity in inStage(stage.value)"
@@ -147,9 +147,11 @@ onBeforeUnmount(() => {
         <RouterLink :to="`/customers/${opportunity.customer_id}`" draggable="false">{{ opportunity.customer_name }}</RouterLink>
         <div class="deal-meta">
           <span>{{ formatCents(opportunity.value_cents) }}</span>
-          <span>{{ formatDate(opportunity.expected_close_date) }}</span>
+          <span :class="{ overdue: isOverdue(opportunity) }">{{ formatDate(opportunity.expected_close_date) }}</span>
         </div>
+        <span v-if="isOverdue(opportunity)" class="badge overdue">überfällig</span>
       </article>
+      <p v-if="!inStage(stage.value).length" class="drop-hint">Hierher ziehen</p>
     </section>
   </div>
 

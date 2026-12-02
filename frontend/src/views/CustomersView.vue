@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, queryString } from '../api'
+import { formatCents } from '../format'
 import { attempt } from '../notify'
 import AppDialog from '../components/AppDialog.vue'
 
@@ -43,17 +44,19 @@ onMounted(load)
   </div>
   <div class="card">
     <div class="toolbar">
-      <input v-model="search" type="search" placeholder="Kunden suchen …" aria-label="Kunden suchen" @input="load" />
+      <input v-model="search" type="search" placeholder="Name, Branche oder Ort suchen …" aria-label="Kunden suchen" @input="load" />
     </div>
     <table v-if="customers.length">
       <thead>
-        <tr><th>Name</th><th>Branche</th><th>Ort</th></tr>
+        <tr><th>Name</th><th>Branche</th><th>Ort</th><th class="number">Offene Deals</th><th class="number">Offener Wert</th></tr>
       </thead>
       <tbody>
         <tr v-for="customer in customers" :key="customer.id" class="clickable" @click="router.push(`/customers/${customer.id}`)">
           <td><RouterLink :to="`/customers/${customer.id}`">{{ customer.name }}</RouterLink></td>
           <td>{{ customer.industry }}</td>
           <td>{{ customer.city }}</td>
+          <td class="number">{{ customer.open_count }}</td>
+          <td class="number">{{ customer.open_count ? formatCents(customer.open_total_cents) : '–' }}</td>
         </tr>
       </tbody>
     </table>

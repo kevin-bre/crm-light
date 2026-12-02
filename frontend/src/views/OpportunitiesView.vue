@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { api, queryString } from '../api'
-import { STAGES, formatCents, formatDate, stageLabel } from '../format'
+import { STAGES, formatCents, formatDate, isOverdue, stageLabel } from '../format'
 import { attempt } from '../notify'
 import OpportunityDialog from '../components/OpportunityDialog.vue'
 
@@ -9,6 +9,7 @@ const opportunities = ref([])
 const search = ref('')
 const stageFilter = ref('')
 const dialogOpen = ref(false)
+const editedOpportunity = ref(null)
 
 function load() {
   return attempt(async () => {
@@ -26,6 +27,11 @@ async function changeStage(opportunity, stage) {
   await load()
 }
 
+function openDialog(opportunity = null) {
+  editedOpportunity.value = opportunity
+  dialogOpen.value = true
+}
+
 async function onSaved() {
   dialogOpen.value = false
   await load()
@@ -37,7 +43,7 @@ onMounted(load)
 <template>
   <div class="page-header">
     <h1>Opportunities</h1>
-    <button class="primary" @click="dialogOpen = true">+ Neue Opportunity</button>
+    <button class="primary" @click="openDialog()">+ Neue Opportunity</button>
   </div>
   <div class="card">
     <div class="toolbar">
@@ -53,10 +59,13 @@ onMounted(load)
       </thead>
       <tbody>
         <tr v-for="opportunity in opportunities" :key="opportunity.id">
-          <td>{{ opportunity.title }}</td>
+          <td><button class="link" title="Bearbeiten" @click="openDialog(opportunity)">{{ opportunity.title }}</button></td>
           <td><RouterLink :to="`/customers/${opportunity.customer_id}`">{{ opportunity.customer_name }}</RouterLink></td>
           <td class="number">{{ formatCents(opportunity.value_cents) }}</td>
-          <td>{{ formatDate(opportunity.expected_close_date) }}</td>
+          <td :class="{ overdue: isOverdue(opportunity) }">
+            {{ formatDate(opportunity.expected_close_date) }}
+            <span v-if="isOverdue(opportunity)" class="badge overdue">überfällig</span>
+          </td>
           <td>
             <select
               :value="opportunity.stage"
@@ -72,5 +81,5 @@ onMounted(load)
     <p v-else class="empty">Keine Opportunities gefunden.</p>
   </div>
 
-  <OpportunityDialog :open="dialogOpen" @close="dialogOpen = false" @saved="onSaved" />
+  <OpportunityDialog :open="dialogOpen" :opportunity="editedOpportunity" @close="dialogOpen = false" @saved="onSaved" />
 </template>

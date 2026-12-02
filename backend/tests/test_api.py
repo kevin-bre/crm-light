@@ -52,6 +52,28 @@ def test_customer_search_is_case_insensitive(client):
     assert [customer["name"] for customer in result] == ["Metallbau Maier"]
 
 
+def test_customer_search_matches_industry_and_city(client):
+    client.post("/api/customers", json={"name": "A", "industry": "Handwerk", "city": "Augsburg"})
+    client.post("/api/customers", json={"name": "B", "industry": "Handel", "city": "München"})
+    by_industry = client.get("/api/customers", params={"q": "handw"}).json()
+    by_city = client.get("/api/customers", params={"q": "münchen"}).json()
+    assert [c["name"] for c in by_industry] == ["A"]
+    assert [c["name"] for c in by_city] == ["B"]
+
+
+def test_customer_list_counts_only_open_opportunities(client):
+    customer_id = make_customer(client)["id"]
+    make_customer(client, "Ohne Deals")
+    make_opportunity(client, customer_id, 100_000, "proposal")
+    make_opportunity(client, customer_id, 50_000, "negotiation")
+    make_opportunity(client, customer_id, 70_000, "won")
+    rows = {c["name"]: c for c in client.get("/api/customers").json()}
+    assert rows["Bäckerei Huber"]["open_count"] == 2
+    assert rows["Bäckerei Huber"]["open_total_cents"] == 150_000
+    assert rows["Ohne Deals"]["open_count"] == 0
+    assert rows["Ohne Deals"]["open_total_cents"] == 0
+
+
 def test_blank_customer_name_is_rejected(client):
     assert client.post("/api/customers", json={"name": "   "}).status_code == 422
 

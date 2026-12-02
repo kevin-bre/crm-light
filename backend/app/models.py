@@ -14,6 +14,8 @@ class Stage(str, Enum):
     LOST = "lost"
 
 
+CLOSED_STAGES = {Stage.WON, Stage.LOST}
+
 # Win probability per stage in whole percent, used for the weighted forecast.
 STAGE_PROBABILITY: dict[Stage, int] = {
     Stage.QUALIFICATION: 10,
@@ -55,6 +57,11 @@ class Customer(CustomerBase, table=True):
 
 class CustomerRead(CustomerBase):
     id: int
+
+
+class CustomerListItem(CustomerRead):
+    open_count: int
+    open_total_cents: int
 
 
 class ContactBase(SQLModel):

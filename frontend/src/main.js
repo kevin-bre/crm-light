@@ -10,11 +10,16 @@ import './style.css'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: PipelineView },
-    { path: '/customers', component: CustomersView },
-    { path: '/customers/:id', component: CustomerDetailView, props: true },
-    { path: '/opportunities', component: OpportunitiesView },
+    { path: '/', component: PipelineView, meta: { title: 'Pipeline' } },
+    { path: '/customers', component: CustomersView, meta: { title: 'Kunden' } },
+    { path: '/customers/:id', component: CustomerDetailView, props: true, meta: { title: 'Kunde' } },
+    { path: '/opportunities', component: OpportunitiesView, meta: { title: 'Opportunities' } },
   ],
+})
+
+// The browser tab shows the current page; the customer page refines it with the name.
+router.afterEach((to) => {
+  document.title = `${to.meta.title} – CRM Light`
 })
 
 createApp(App).use(router).mount('#app')

@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
-import { ACTIVITY_KINDS, activityLabel, formatCents, formatDate, stageLabel, today } from '../format'
+import { ACTIVITY_KINDS, activityLabel, formatCents, formatDate, isOverdue, stageLabel, today } from '../format'
 import { attempt } from '../notify'
 import AppDialog from '../components/AppDialog.vue'
 import OpportunityDialog from '../components/OpportunityDialog.vue'
@@ -30,6 +30,7 @@ function load() {
     contacts.value = await api.get(`/customers/${props.id}/contacts`)
     opportunities.value = await api.get(`/opportunities?customer_id=${props.id}`)
     activities.value = await api.get(`/customers/${props.id}/activities`)
+    document.title = `${customer.value.name} – CRM Light`
   })
 }
 
@@ -136,8 +137,8 @@ onMounted(load)
         <tbody>
           <tr v-for="contact in contacts" :key="contact.id">
             <td>{{ contact.first_name }} {{ contact.last_name }}</td>
-            <td>{{ contact.email }}</td>
-            <td>{{ contact.phone }}</td>
+            <td><a v-if="contact.email" :href="`mailto:${contact.email}`">{{ contact.email }}</a></td>
+            <td><a v-if="contact.phone" :href="`tel:${contact.phone}`">{{ contact.phone }}</a></td>
             <td class="row-actions">
               <button class="small" @click="openContact(contact)">Bearbeiten</button>
               <button class="small danger" @click="deleteContact(contact)">Löschen</button>
@@ -162,7 +163,10 @@ onMounted(load)
             <td>{{ opportunity.title }}</td>
             <td><span class="badge" :class="opportunity.stage">{{ stageLabel(opportunity.stage) }}</span></td>
             <td class="number">{{ formatCents(opportunity.value_cents) }}</td>
-            <td>{{ formatDate(opportunity.expected_close_date) }}</td>
+            <td :class="{ overdue: isOverdue(opportunity) }">
+              {{ formatDate(opportunity.expected_close_date) }}
+              <span v-if="isOverdue(opportunity)" class="badge overdue">überfällig</span>
+            </td>
             <td class="row-actions">
               <button class="small" @click="openOpportunity(opportunity)">Bearbeiten</button>
               <button class="small danger" @click="deleteOpportunity(opportunity)">Löschen</button>

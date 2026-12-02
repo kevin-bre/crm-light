@@ -27,6 +27,16 @@ export function today() {
   return new Date().toLocaleDateString('sv-SE')
 }
 
+// An open opportunity whose expected close date has passed. ISO dates compare as text.
+export function isOverdue(opportunity) {
+  const open = !['won', 'lost'].includes(opportunity.stage)
+  return open && opportunity.expected_close_date < today()
+}
+
+export function dealCount(count) {
+  return count === 1 ? '1 Deal' : `${count} Deals`
+}
+
 export function formatCents(cents) {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
