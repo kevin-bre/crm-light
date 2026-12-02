@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { api } from '../api'
-import { STAGES, centsToEuroInput, parseEuroToCents, today } from '../format'
+import { STAGES, centsToEuroInput, centsToPlainEuroInput, parseEuroToCents, today } from '../format'
 import { attempt, notify } from '../notify'
 import AppDialog from './AppDialog.vue'
 
@@ -51,6 +51,13 @@ function formatAmount() {
   if (cents !== null) form.value.amountText = centsToEuroInput(cents)
 }
 
+// When entering the field, remove the formatting again: "3.000,00" becomes "3000",
+// so deleting a digit cannot leave a dot in the wrong place.
+function unformatAmount() {
+  const cents = parseEuroToCents(form.value.amountText)
+  if (cents !== null) form.value.amountText = centsToPlainEuroInput(cents)
+}
+
 async function save() {
   const { id, title, amountText, stage, expected_close_date, customer_id } = form.value
   const valueCents = parseEuroToCents(amountText)
@@ -79,7 +86,7 @@ async function save() {
         </select>
       </label>
       <label>Titel<input v-model="form.title" required /></label>
-      <label>Wert in Euro<input v-model="form.amountText" inputmode="decimal" placeholder="1.250,50" required @blur="formatAmount" /></label>
+      <label>Wert in Euro<input v-model="form.amountText" inputmode="decimal" placeholder="1.250,50" required @focus="unformatAmount" @blur="formatAmount" /></label>
       <label>Phase
         <select v-model="form.stage">
           <option v-for="stage in STAGES" :key="stage.value" :value="stage.value">{{ stage.label }}</option>

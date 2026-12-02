@@ -62,6 +62,14 @@ export function parseEuroToCents(input) {
   return Number(euros) * 100 + Number(decimals.padEnd(2, '0'))
 }
 
+// 125050 -> "1250,50" and 300000 -> "3000": the plain form for typing, without
+// thousands dots, which would end up in the wrong place while editing.
+export function centsToPlainEuroInput(cents) {
+  const euros = Math.floor(cents / 100)
+  const rest = cents % 100
+  return rest ? `${euros},${String(rest).padStart(2, '0')}` : String(euros)
+}
+
 // 125050 -> "1.250,50", the format the amount field of the form shows.
 // parseEuroToCents reads this format back, so the two functions fit together.
 export function centsToEuroInput(cents) {
