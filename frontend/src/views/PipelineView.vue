@@ -5,18 +5,21 @@ import { api } from '../api'
 import { STAGES, dealCount, formatCents, formatDate, isOverdue, stageLabel } from '../format'
 import { attempt } from '../notify'
 
+// Figures per stage from /api/pipeline and all opportunities for the cards.
 const pipeline = ref(null)
 const opportunities = ref([])
+// Stage of the column the card is currently dragged over, used for highlighting.
 const dropTarget = ref(null)
 const chartElement = ref(null)
 let chart = null
-let draggedId = null
+// Kept here because the browser hides the drag data until the drop.
+let draggedOpportunityId = null
 
-function inStage(stage) {
+function opportunitiesInStage(stage) {
   return opportunities.value.filter((opportunity) => opportunity.stage === stage)
 }
 
-function summary(stage) {
+function stageSummary(stage) {
   return pipeline.value.stages.find((row) => row.stage === stage)
 }
 
@@ -24,7 +27,9 @@ function resizeChart() {
   chart?.resize()
 }
 
+// Draws the bar chart. The chart works in euros; the backend sends cents.
 function drawChart(stages) {
+  // Create the chart once, later calls only replace its data.
   chart ??= echarts.init(chartElement.value)
   const axisText = { color: '#a3adbf' }
   chart.setOption({
@@ -39,7 +44,7 @@ function drawChart(stages) {
     grid: { left: 8, right: 8, top: 16, bottom: 40, containLabel: true },
     xAxis: {
       type: 'category',
-      data: stages.map((s) => stageLabel(s.stage)),
+      data: stages.map((row) => stageLabel(row.stage)),
       axisLabel: axisText,
       axisLine: { lineStyle: { color: '#2c3650' } },
     },
@@ -53,13 +58,13 @@ function drawChart(stages) {
         name: 'Gesamtwert',
         type: 'bar',
         itemStyle: { color: '#6c9cff' },
-        data: stages.map((s) => s.total_cents / 100),
+        data: stages.map((row) => row.total_cents / 100),
       },
       {
         name: 'Gewichteter Wert',
         type: 'bar',
         itemStyle: { color: '#c3d3ff' },
-        data: stages.map((s) => s.weighted_cents / 100),
+        data: stages.map((row) => row.weighted_cents / 100),
       },
     ],
   })
@@ -67,13 +72,19 @@ function drawChart(stages) {
 
 async function load() {
   const loaded = await attempt(async () => {
-    ;[pipeline.value, opportunities.value] = await Promise.all([api.get('/pipeline'), api.get('/opportunities')])
+    // Both requests run at the same time instead of one after the other.
+    const [pipelineData, opportunityList] = await Promise.all([
+      api.get('/pipeline'),
+      api.get('/opportunities'),
+    ])
+    pipeline.value = pipelineData
+    opportunities.value = opportunityList
   })
   if (loaded) drawChart(pipeline.value.stages)
 }
 
 function onDragStart(event, opportunity) {
-  draggedId = opportunity.id
+  draggedOpportunityId = opportunity.id
   event.dataTransfer.effectAllowed = 'move'
   // Some browsers only start a drag when data is set.
   event.dataTransfer.setData('text/plain', String(opportunity.id))
@@ -81,13 +92,15 @@ function onDragStart(event, opportunity) {
 
 async function onDrop(stage) {
   dropTarget.value = null
-  const opportunity = opportunities.value.find((item) => item.id === draggedId)
-  draggedId = null
+  const opportunity = opportunities.value.find((item) => item.id === draggedOpportunityId)
+  draggedOpportunityId = null
+  // Nothing to do for foreign drops or a card dropped back into its own column.
   if (!opportunity || opportunity.stage === stage) return
   await attempt(
     () => api.patch(`/opportunities/${opportunity.id}/stage`, { stage }),
     `„${opportunity.title}“ ist jetzt in ${stageLabel(stage)}.`,
   )
+  // Reload in any case, so the board always shows the stored state.
   await load()
 }
 
@@ -96,6 +109,7 @@ onMounted(() => {
   window.addEventListener('resize', resizeChart)
 })
 
+// Clean up when leaving the page, so no listener or chart is left behind.
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeChart)
   chart?.dispose()
@@ -131,13 +145,13 @@ onBeforeUnmount(() => {
     >
       <header class="column-header">
         <h2>{{ stage.label }}</h2>
-        <span class="probability">{{ summary(stage.value).probability }} %</span>
+        <span class="probability">{{ stageSummary(stage.value).probability }} %</span>
       </header>
       <p class="column-total">
-        {{ dealCount(summary(stage.value).count) }} · {{ formatCents(summary(stage.value).total_cents) }}
+        {{ dealCount(stageSummary(stage.value).count) }} · {{ formatCents(stageSummary(stage.value).total_cents) }}
       </p>
       <article
-        v-for="opportunity in inStage(stage.value)"
+        v-for="opportunity in opportunitiesInStage(stage.value)"
         :key="opportunity.id"
         class="deal"
         draggable="true"
@@ -151,7 +165,7 @@ onBeforeUnmount(() => {
         </div>
         <span v-if="isOverdue(opportunity)" class="badge overdue">überfällig</span>
       </article>
-      <p v-if="!inStage(stage.value).length" class="drop-hint">Hierher ziehen</p>
+      <p v-if="!opportunitiesInStage(stage.value).length" class="drop-hint">Hierher ziehen</p>
     </section>
   </div>
 

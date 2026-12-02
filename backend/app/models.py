@@ -1,3 +1,13 @@
+"""Tables, rules and response formats of the CRM.
+
+Most entities come in three classes:
+- ...Base: the fields and rules shared by every direction,
+- the class with table=True: the actual database table, plus id and foreign key,
+- ...Read: what the API sends back, including the id.
+FastAPI checks every request against these classes and answers invalid
+input with 422 before any route function runs.
+"""
+
 from datetime import date
 from enum import Enum
 
@@ -5,6 +15,7 @@ from pydantic import field_validator
 from sqlmodel import Field, Relationship, SQLModel
 
 
+# The fixed pipeline stages. The text values are what the API and the database use.
 class Stage(str, Enum):
     QUALIFICATION = "qualification"
     NEEDS_ANALYSIS = "needs_analysis"
@@ -14,6 +25,7 @@ class Stage(str, Enum):
     LOST = "lost"
 
 
+# Finished deals; they are not part of the open pipeline.
 CLOSED_STAGES = {Stage.WON, Stage.LOST}
 
 # Win probability per stage in whole percent, used for the weighted forecast.
@@ -35,6 +47,7 @@ class CustomerBase(SQLModel):
     @field_validator("name")
     @classmethod
     def name_not_blank(cls, value: str) -> str:
+        # min_length alone would accept a name made only of spaces.
         value = value.strip()
         if not value:
             raise ValueError("must not be blank")
@@ -59,6 +72,7 @@ class CustomerRead(CustomerBase):
     id: int
 
 
+# One row of the customer list, with figures about the open opportunities.
 class CustomerListItem(CustomerRead):
     open_count: int
     open_total_cents: int
@@ -73,6 +87,8 @@ class ContactBase(SQLModel):
 
 class Contact(ContactBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    # Foreign key: the customer this contact belongs to. ondelete makes the
+    # database itself remove the row when its customer is deleted.
     customer_id: int = Field(foreign_key="customer.id", index=True, ondelete="CASCADE")
     customer: Customer = Relationship(back_populates="contacts")
 
@@ -96,6 +112,7 @@ class Opportunity(OpportunityBase, table=True):
     customer: Customer = Relationship(back_populates="opportunities")
 
 
+# Opportunities are created via /opportunities, so the customer is part of the body.
 class OpportunityCreate(OpportunityBase):
     customer_id: int
 
@@ -138,10 +155,12 @@ class ActivityRead(ActivityBase):
     customer_id: int
 
 
+# Request body for moving an opportunity to another stage.
 class StageUpdate(SQLModel):
     stage: Stage
 
 
+# One stage of the pipeline evaluation. All amounts are in cents.
 class StageSummary(SQLModel):
     stage: Stage
     probability: int

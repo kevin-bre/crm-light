@@ -10,7 +10,7 @@ const router = useRouter()
 const customers = ref([])
 const search = ref('')
 const dialogOpen = ref(false)
-const form = ref({})
+const newCustomer = ref({})
 
 function load() {
   return attempt(async () => {
@@ -19,14 +19,14 @@ function load() {
 }
 
 function openDialog() {
-  form.value = { name: '', industry: '', city: '' }
+  newCustomer.value = { name: '', industry: '', city: '' }
   dialogOpen.value = true
 }
 
 async function createCustomer() {
   let created
   const saved = await attempt(async () => {
-    created = await api.post('/customers', form.value)
+    created = await api.post('/customers', newCustomer.value)
   }, 'Kunde angelegt.')
   if (saved) {
     dialogOpen.value = false
@@ -65,9 +65,9 @@ onMounted(load)
 
   <AppDialog :open="dialogOpen" title="Neuer Kunde" @close="dialogOpen = false">
     <form class="dialog-form" @submit.prevent="createCustomer">
-      <label>Name<input v-model="form.name" required /></label>
-      <label>Branche<input v-model="form.industry" /></label>
-      <label>Ort<input v-model="form.city" /></label>
+      <label>Name<input v-model="newCustomer.name" required /></label>
+      <label>Branche<input v-model="newCustomer.industry" /></label>
+      <label>Ort<input v-model="newCustomer.city" /></label>
       <div class="dialog-actions">
         <button type="button" @click="dialogOpen = false">Abbrechen</button>
         <button class="primary">Anlegen</button>

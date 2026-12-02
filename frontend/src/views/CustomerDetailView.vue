@@ -7,6 +7,7 @@ import { attempt, notify } from '../notify'
 import AppDialog from '../components/AppDialog.vue'
 import OpportunityDialog from '../components/OpportunityDialog.vue'
 
+// The customer id comes from the address /customers/:id, so it arrives as text.
 const props = defineProps({ id: { type: String, required: true } })
 const router = useRouter()
 
@@ -16,13 +17,14 @@ const opportunities = ref([])
 const activities = ref([])
 const notFound = ref(false)
 
-const customerDialog = ref(false)
+const customerDialogOpen = ref(false)
+// Form contents of the dialogs; filled when a dialog opens.
 const customerForm = ref({})
-const contactDialog = ref(false)
+const contactDialogOpen = ref(false)
 const contactForm = ref({})
-const opportunityDialog = ref(false)
+const opportunityDialogOpen = ref(false)
 const editedOpportunity = ref(null)
-const activityDialog = ref(false)
+const activityDialogOpen = ref(false)
 const activityForm = ref({})
 
 async function load() {
@@ -34,6 +36,7 @@ async function load() {
     else notify(err.message, 'error')
     return
   }
+  // The customer exists, now load everything that belongs to it.
   return attempt(async () => {
     contacts.value = await api.get(`/customers/${props.id}/contacts`)
     opportunities.value = await api.get(`/opportunities?customer_id=${props.id}`)
@@ -44,13 +47,14 @@ async function load() {
 
 function editCustomer() {
   customerForm.value = { ...customer.value }
-  customerDialog.value = true
+  customerDialogOpen.value = true
 }
 
 async function saveCustomer() {
-  const { id, ...data } = customerForm.value
-  if (await attempt(() => api.put(`/customers/${id}`, data), 'Kunde gespeichert.')) {
-    customerDialog.value = false
+  // The id is part of the address, the remaining fields form the request body.
+  const { id, ...fields } = customerForm.value
+  if (await attempt(() => api.put(`/customers/${id}`, fields), 'Kunde gespeichert.')) {
+    customerDialogOpen.value = false
     await load()
   }
 }
@@ -64,17 +68,18 @@ async function deleteCustomer() {
 
 function openContact(contact = null) {
   contactForm.value = contact ? { ...contact } : { id: null, first_name: '', last_name: '', email: '', phone: '' }
-  contactDialog.value = true
+  contactDialogOpen.value = true
 }
 
 async function saveContact() {
-  const { id, customer_id, ...data } = contactForm.value
+  // id and customer_id are not sent: the address already identifies both.
+  const { id, customer_id, ...fields } = contactForm.value
   const saved = await attempt(
-    () => (id ? api.put(`/contacts/${id}`, data) : api.post(`/customers/${props.id}/contacts`, data)),
+    () => (id ? api.put(`/contacts/${id}`, fields) : api.post(`/customers/${props.id}/contacts`, fields)),
     id ? 'Kontakt gespeichert.' : 'Kontakt angelegt.',
   )
   if (saved) {
-    contactDialog.value = false
+    contactDialogOpen.value = false
     await load()
   }
 }
@@ -86,11 +91,11 @@ async function deleteContact(contact) {
 
 function openOpportunity(opportunity = null) {
   editedOpportunity.value = opportunity
-  opportunityDialog.value = true
+  opportunityDialogOpen.value = true
 }
 
 async function onOpportunitySaved() {
-  opportunityDialog.value = false
+  opportunityDialogOpen.value = false
   await load()
 }
 
@@ -101,12 +106,12 @@ async function deleteOpportunity(opportunity) {
 
 function openActivity() {
   activityForm.value = { kind: 'call', occurred_on: today(), text: '' }
-  activityDialog.value = true
+  activityDialogOpen.value = true
 }
 
 async function saveActivity() {
   if (await attempt(() => api.post(`/customers/${props.id}/activities`, activityForm.value), 'Aktivität gespeichert.')) {
-    activityDialog.value = false
+    activityDialogOpen.value = false
     await load()
   }
 }
@@ -207,32 +212,32 @@ onMounted(load)
       <p v-else class="empty">Noch keine Aktivitäten.</p>
     </section>
 
-    <AppDialog :open="customerDialog" title="Kunde bearbeiten" @close="customerDialog = false">
+    <AppDialog :open="customerDialogOpen" title="Kunde bearbeiten" @close="customerDialogOpen = false">
       <form class="dialog-form" @submit.prevent="saveCustomer">
         <label>Name<input v-model="customerForm.name" required /></label>
         <label>Branche<input v-model="customerForm.industry" /></label>
         <label>Ort<input v-model="customerForm.city" /></label>
         <div class="dialog-actions">
-          <button type="button" @click="customerDialog = false">Abbrechen</button>
+          <button type="button" @click="customerDialogOpen = false">Abbrechen</button>
           <button class="primary">Speichern</button>
         </div>
       </form>
     </AppDialog>
 
-    <AppDialog :open="contactDialog" :title="contactForm.id ? 'Kontakt bearbeiten' : 'Neuer Kontakt'" @close="contactDialog = false">
+    <AppDialog :open="contactDialogOpen" :title="contactForm.id ? 'Kontakt bearbeiten' : 'Neuer Kontakt'" @close="contactDialogOpen = false">
       <form class="dialog-form" @submit.prevent="saveContact">
         <label>Vorname<input v-model="contactForm.first_name" required /></label>
         <label>Nachname<input v-model="contactForm.last_name" required /></label>
         <label>E-Mail<input v-model="contactForm.email" type="email" /></label>
         <label>Telefon<input v-model="contactForm.phone" /></label>
         <div class="dialog-actions">
-          <button type="button" @click="contactDialog = false">Abbrechen</button>
+          <button type="button" @click="contactDialogOpen = false">Abbrechen</button>
           <button class="primary">Speichern</button>
         </div>
       </form>
     </AppDialog>
 
-    <AppDialog :open="activityDialog" title="Neue Aktivität" @close="activityDialog = false">
+    <AppDialog :open="activityDialogOpen" title="Neue Aktivität" @close="activityDialogOpen = false">
       <form class="dialog-form" @submit.prevent="saveActivity">
         <label>Art
           <select v-model="activityForm.kind">
@@ -242,17 +247,17 @@ onMounted(load)
         <label>Datum<input v-model="activityForm.occurred_on" type="date" required /></label>
         <label>Notiz<textarea v-model="activityForm.text" rows="4" maxlength="1000" required></textarea></label>
         <div class="dialog-actions">
-          <button type="button" @click="activityDialog = false">Abbrechen</button>
+          <button type="button" @click="activityDialogOpen = false">Abbrechen</button>
           <button class="primary">Speichern</button>
         </div>
       </form>
     </AppDialog>
 
     <OpportunityDialog
-      :open="opportunityDialog"
+      :open="opportunityDialogOpen"
       :opportunity="editedOpportunity"
       :customer-id="Number(id)"
-      @close="opportunityDialog = false"
+      @close="opportunityDialogOpen = false"
       @saved="onOpportunitySaved"
     />
   </template>

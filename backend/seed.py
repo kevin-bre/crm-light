@@ -7,6 +7,10 @@ from sqlmodel import Session, select
 from app.database import create_tables, engine
 from app.models import Activity, ActivityKind, Contact, Customer, Opportunity, Stage
 
+# One entry per customer: (customer, contacts, opportunities, activities).
+# Contacts: (first name, last name, e-mail).
+# Opportunities: (title, value in cents, stage, expected close date).
+# Activities: (kind, date, text).
 DEMO_DATA = [
     (
         Customer(name="Bäckerei Sonnenkorn", industry="Lebensmittel", city="Augsburg"),
@@ -41,27 +45,29 @@ DEMO_DATA = [
 def seed() -> None:
     create_tables()
     with Session(engine) as session:
+        # Never mix demo data into a database that is already in use.
         if session.exec(select(Customer)).first():
             print("Database already has data, nothing to do.")
             return
         for customer, contacts, opportunities, activities in DEMO_DATA:
             customer.contacts = [
-                Contact(first_name=first, last_name=last, email=email)
-                for first, last, email in contacts
+                Contact(first_name=first_name, last_name=last_name, email=email)
+                for first_name, last_name, email in contacts
             ]
             customer.opportunities = [
                 Opportunity(
                     title=title,
-                    value_cents=value,
+                    value_cents=value_cents,
                     stage=stage,
                     expected_close_date=close_date,
                 )
-                for title, value, stage, close_date in opportunities
+                for title, value_cents, stage, close_date in opportunities
             ]
             customer.activities = [
-                Activity(kind=kind, occurred_on=day, text=text)
-                for kind, day, text in activities
+                Activity(kind=kind, occurred_on=occurred_on, text=text)
+                for kind, occurred_on, text in activities
             ]
+            # Adding the customer also stores its contacts, opportunities and activities.
             session.add(customer)
         session.commit()
     print("Demo data created.")

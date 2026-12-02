@@ -13,17 +13,21 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'saved'])
 
+// Form fields; the amount stays text like "1.250,50" until saving.
 const form = ref({})
+// Only needed for the customer selection when no customer is fixed.
 const customers = ref([])
 
+// Fills the form each time the dialog opens: empty for a new opportunity,
+// otherwise with the values of the opportunity being edited.
 watch(
   () => props.open,
   async (open) => {
     if (!open) return
     const opportunity = props.opportunity
     form.value = opportunity
-      ? { ...opportunity, value: centsToEuroInput(opportunity.value_cents) }
-      : { title: '', value: '', stage: 'qualification', expected_close_date: '', customer_id: props.customerId ?? '' }
+      ? { ...opportunity, amountText: centsToEuroInput(opportunity.value_cents) }
+      : { title: '', amountText: '', stage: 'qualification', expected_close_date: '', customer_id: props.customerId ?? '' }
     if (!props.customerId) {
       await attempt(async () => {
         customers.value = await api.get('/customers')
@@ -33,14 +37,16 @@ watch(
 )
 
 async function save() {
-  const { id, title, value, stage, expected_close_date, customer_id } = form.value
-  const valueCents = parseEuroToCents(value)
+  const { id, title, amountText, stage, expected_close_date, customer_id } = form.value
+  const valueCents = parseEuroToCents(amountText)
   if (valueCents === null) {
     notify('Bitte einen gültigen Betrag eingeben, zum Beispiel 1.250,50.', 'error')
     return
   }
+  // A select returns text, the backend expects the customer id as a number.
   const body = { title, stage, expected_close_date, value_cents: valueCents, customer_id: Number(customer_id) }
   const saved = await attempt(
+    // With an id the opportunity exists and is updated, otherwise it is created.
     () => (id ? api.put(`/opportunities/${id}`, body) : api.post('/opportunities', body)),
     id ? 'Opportunity gespeichert.' : 'Opportunity angelegt.',
   )
@@ -58,7 +64,7 @@ async function save() {
         </select>
       </label>
       <label>Titel<input v-model="form.title" required /></label>
-      <label>Wert in Euro<input v-model="form.value" inputmode="decimal" placeholder="1.250,50" required /></label>
+      <label>Wert in Euro<input v-model="form.amountText" inputmode="decimal" placeholder="1.250,50" required /></label>
       <label>Phase
         <select v-model="form.stage">
           <option v-for="stage in STAGES" :key="stage.value" :value="stage.value">{{ stage.label }}</option>

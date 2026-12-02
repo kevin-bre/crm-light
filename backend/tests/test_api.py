@@ -13,6 +13,8 @@ def client():
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
+        # An in-memory database exists per connection; StaticPool keeps one
+        # connection, so every request of a test sees the same data.
         poolclass=StaticPool,
     )
     SQLModel.metadata.create_all(engine)
@@ -21,6 +23,7 @@ def client():
         with Session(engine) as session:
             yield session
 
+    # Routes now get the test database instead of crm.db.
     app.dependency_overrides[get_session] = override_session
     yield TestClient(app)
     app.dependency_overrides.clear()

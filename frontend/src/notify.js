@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 // The message currently shown in the corner, or null.
 export const toast = ref(null)
+// Timer that hides the message again; a new message restarts it.
 let timer
 
 export function notify(text, kind = 'success') {
