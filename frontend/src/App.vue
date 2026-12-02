@@ -16,7 +16,7 @@ watch(toast, async (value) => {
 
 <template>
   <header class="topbar">
-    <strong class="brand">CRM Light</strong>
+    <RouterLink to="/" class="brand">CRM Light</RouterLink>
     <nav>
       <RouterLink to="/">Pipeline</RouterLink>
       <RouterLink to="/customers">Kunden</RouterLink>

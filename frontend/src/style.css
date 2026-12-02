@@ -45,8 +45,14 @@ a:hover {
 }
 
 .brand {
+  color: var(--ink);
   font-size: 18px;
+  font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+.brand:hover {
+  text-decoration: none;
 }
 
 .topbar nav {
