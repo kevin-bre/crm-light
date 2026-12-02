@@ -1,15 +1,15 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api, queryString } from '../api'
 import { STAGES, dealCount, formatCents, formatDate, isOverdue, stageLabel } from '../format'
 import { attempt } from '../notify'
+import CustomerPicker from '../components/CustomerPicker.vue'
 
 // Figures per stage from /api/pipeline and all opportunities for the cards.
 const pipeline = ref(null)
 const opportunities = ref([])
-// All customers for the filter, and the selected customer id ('' means all customers).
-const customers = ref([])
+// Selected customer id; '' means all customers.
 const customerFilter = ref('')
 // Stage of the column the card is currently dragged over, used for highlighting.
 const dropTarget = ref(null)
@@ -18,8 +18,27 @@ let chart = null
 // Kept here because the browser hides the drag data until the drop.
 let draggedOpportunityId = null
 
+// Customers for the filter, built from the opportunities: only customers that have
+// opportunities appear, together with the titles the search can match.
+const pickerCustomers = computed(() => {
+  const customersById = new Map()
+  for (const opportunity of opportunities.value) {
+    const customer = customersById.get(opportunity.customer_id) ?? {
+      id: opportunity.customer_id,
+      name: opportunity.customer_name,
+      opportunityTitles: [],
+    }
+    customer.opportunityTitles.push(opportunity.title)
+    customersById.set(customer.id, customer)
+  }
+  return [...customersById.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+})
+
 function opportunitiesInStage(stage) {
-  return opportunities.value.filter((opportunity) => opportunity.stage === stage)
+  return opportunities.value.filter(
+    (opportunity) =>
+      opportunity.stage === stage && (!customerFilter.value || opportunity.customer_id === customerFilter.value),
+  )
 }
 
 function stageSummary(stage) {
@@ -75,17 +94,15 @@ function drawChart(stages) {
 
 async function load() {
   const loaded = await attempt(async () => {
-    // The same filter goes to both requests, so cards and figures always match.
-    const filter = queryString({ customer_id: customerFilter.value })
-    // All requests run at the same time instead of one after the other.
-    const [pipelineData, opportunityList, customerList] = await Promise.all([
-      api.get(`/pipeline${filter}`),
-      api.get(`/opportunities${filter}`),
-      api.get('/customers'),
+    // The figures come filtered from the backend. All opportunities are loaded, because
+    // the customer search needs them; the board filters its cards in opportunitiesInStage.
+    // Both requests run at the same time instead of one after the other.
+    const [pipelineData, opportunityList] = await Promise.all([
+      api.get(`/pipeline${queryString({ customer_id: customerFilter.value })}`),
+      api.get('/opportunities'),
     ])
     pipeline.value = pipelineData
     opportunities.value = opportunityList
-    customers.value = customerList
   })
   if (loaded) drawChart(pipeline.value.stages)
 }
@@ -129,10 +146,7 @@ onBeforeUnmount(() => {
       <h1>Pipeline</h1>
       <p class="hint">Karten zwischen den Spalten ziehen, um die Phase zu ändern.</p>
     </div>
-    <select v-model="customerFilter" aria-label="Pipeline nach Kunde filtern" @change="load">
-      <option value="">Alle Kunden</option>
-      <option v-for="customer in customers" :key="customer.id" :value="customer.id">{{ customer.name }}</option>
-    </select>
+    <CustomerPicker v-model="customerFilter" :customers="pickerCustomers" @update:model-value="load" />
   </div>
 
   <div v-if="pipeline" class="stats">

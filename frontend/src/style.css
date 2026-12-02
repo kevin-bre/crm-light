@@ -513,3 +513,64 @@ button.small {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Customer picker on the pipeline page */
+
+.picker {
+  position: relative;
+  min-width: 280px;
+}
+
+.picker input {
+  width: 100%;
+}
+
+/* The placeholder shows the current selection, so a chosen customer reads like a value. */
+.picker input.has-selection::placeholder {
+  color: var(--ink);
+}
+
+.picker-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  /* About five entries are visible, the rest scrolls. */
+  max-height: 232px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+
+.picker-list li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.picker-list li.active {
+  background: var(--line);
+}
+
+.picker-list li.selected span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.picker-list small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.picker-list .picker-empty {
+  color: var(--muted);
+  cursor: default;
+}
