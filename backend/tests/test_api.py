@@ -211,6 +211,19 @@ def test_pipeline_totals_and_forecast(client):
     assert pipeline["forecast_cents"] == 180_000
 
 
+def test_pipeline_filtered_by_customer(client):
+    huber_id = make_customer(client)["id"]
+    meier_id = make_customer(client, "Metzgerei Meier")["id"]
+    make_opportunity(client, huber_id, 100_000, "proposal")  # 60 % -> 60,000
+    make_opportunity(client, meier_id, 500_000, "negotiation")
+
+    pipeline = client.get(f"/api/pipeline?customer_id={huber_id}").json()
+    assert pipeline["open_total_cents"] == 100_000
+    assert pipeline["forecast_cents"] == 60_000
+    # Without the filter both customers count.
+    assert client.get("/api/pipeline").json()["open_total_cents"] == 600_000
+
+
 def test_cent_amounts_add_up_exactly(client):
     # 0.1 + 0.2 != 0.3 with floats; whole cents must stay exact.
     customer_id = make_customer(client)["id"]

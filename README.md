@@ -8,7 +8,7 @@ Kleiner CRM-Prototyp für kleine Unternehmen: Kunden, Kontakte und Vertriebschan
 - Opportunities mit Wert, Phase und erwartetem Abschlussdatum erfassen
 - Phase einer Opportunity auf dem Pipeline-Board per Ziehen und Ablegen oder in der Liste ändern
 - Aktivitäten je Kunde festhalten (Anruf, Termin, E-Mail, Notiz)
-- Pipeline nach Phase und Gesamtwert als Board und Diagramm
+- Pipeline nach Phase und Gesamtwert als Board und Diagramm, wahlweise für einen einzelnen Kunden
 - Gewichteter Forecast anhand fester Phasenwahrscheinlichkeiten
 - Suche und Filter für Kunden und Opportunities
 

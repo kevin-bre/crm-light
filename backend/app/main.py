@@ -254,15 +254,17 @@ def delete_opportunity(opportunity_id: int, session: SessionDep):
 
 
 @api.get("/pipeline", response_model=PipelineSummary)
-def get_pipeline(session: SessionDep):
+def get_pipeline(session: SessionDep, customer_id: int | None = None):
     # One query: number and total value of opportunities per stage.
-    stage_rows = session.exec(
-        select(
-            Opportunity.stage,
-            func.count(),
-            func.sum(Opportunity.value_cents),
-        ).group_by(Opportunity.stage)
-    ).all()
+    query = select(
+        Opportunity.stage,
+        func.count(),
+        func.sum(Opportunity.value_cents),
+    ).group_by(Opportunity.stage)
+    # Optional: only one customer's opportunities, so the figures match a filtered board.
+    if customer_id:
+        query = query.where(Opportunity.customer_id == customer_id)
+    stage_rows = session.exec(query).all()
     totals_by_stage = {stage: (count, total) for stage, count, total in stage_rows}
 
     stages = []

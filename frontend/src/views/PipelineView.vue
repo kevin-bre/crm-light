@@ -1,13 +1,16 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
-import { api } from '../api'
+import { api, queryString } from '../api'
 import { STAGES, dealCount, formatCents, formatDate, isOverdue, stageLabel } from '../format'
 import { attempt } from '../notify'
 
 // Figures per stage from /api/pipeline and all opportunities for the cards.
 const pipeline = ref(null)
 const opportunities = ref([])
+// All customers for the filter, and the selected customer id ('' means all customers).
+const customers = ref([])
+const customerFilter = ref('')
 // Stage of the column the card is currently dragged over, used for highlighting.
 const dropTarget = ref(null)
 const chartElement = ref(null)
@@ -72,13 +75,17 @@ function drawChart(stages) {
 
 async function load() {
   const loaded = await attempt(async () => {
-    // Both requests run at the same time instead of one after the other.
-    const [pipelineData, opportunityList] = await Promise.all([
-      api.get('/pipeline'),
-      api.get('/opportunities'),
+    // The same filter goes to both requests, so cards and figures always match.
+    const filter = queryString({ customer_id: customerFilter.value })
+    // All requests run at the same time instead of one after the other.
+    const [pipelineData, opportunityList, customerList] = await Promise.all([
+      api.get(`/pipeline${filter}`),
+      api.get(`/opportunities${filter}`),
+      api.get('/customers'),
     ])
     pipeline.value = pipelineData
     opportunities.value = opportunityList
+    customers.value = customerList
   })
   if (loaded) drawChart(pipeline.value.stages)
 }
@@ -118,8 +125,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-header">
-    <h1>Pipeline</h1>
-    <p class="hint">Karten zwischen den Spalten ziehen, um die Phase zu ändern.</p>
+    <div>
+      <h1>Pipeline</h1>
+      <p class="hint">Karten zwischen den Spalten ziehen, um die Phase zu ändern.</p>
+    </div>
+    <select v-model="customerFilter" aria-label="Pipeline nach Kunde filtern" @change="load">
+      <option value="">Alle Kunden</option>
+      <option v-for="customer in customers" :key="customer.id" :value="customer.id">{{ customer.name }}</option>
+    </select>
   </div>
 
   <div v-if="pipeline" class="stats">
